@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+.env
+*.log
+# locally generated TLS certificate + private key (scripts/trust-localhost-cert.ps1)
+nginx/certs/

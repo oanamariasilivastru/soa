@@ -1,0 +1,26 @@
+{
+  "name": "appointments-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Booking and cancelling appointments; publishes domain events through a transactional outbox",
+  "type": "module",
+  "main": "dist/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@clinic/shared": "1.0.0",
+    "express": "^5.3.0",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  }
+}

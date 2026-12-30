@@ -1,0 +1,25 @@
+{
+  "name": "clinic-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FaaS on Azure Functions (Node.js v4 model): e-mail sender triggered by RabbitMQ + calendar (.ics) HTTP function",
+  "main": "dist/src/functions/*.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1",
+    "nodemailer": "^10.6.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

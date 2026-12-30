@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ClinicFlow · Appointments</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/components.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+  <script type="module" src="/shell.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/favicon.svg" width="36" height="36" alt="">ClinicFlow</a>
+    <div class="topbar-actions">
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a8 8 0 0 0 10.5 10.5z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      </button>
+      <div id="user-chip" class="user-chip">
+        <span id="user-avatar" class="avatar" aria-hidden="true"></span>
+        <span class="user-meta"><strong id="user-name"></strong><span id="user-role"></span></span>
+      </div>
+      <button id="logout" class="btn btn-ghost btn-sm" type="button" aria-label="Log out">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4"/><path d="M19 12H9"/></svg>
+        <span>Log out</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section id="auth-view" class="auth">
+      <svg class="auth-trace" viewBox="0 0 1200 120" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <path d="M0 64H120q8 0 13-9t12 0t12 9h21l12 19 18-69 19 94 15-44h20q8 0 16-13t19 0t17 13h566q8 0 13-9t12 0t12 9h21l12 19 18-69 19 94 15-44h20q8 0 16-13t19 0t17 13H1200" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="auth-card">
+        <form id="login-form" class="auth-form" aria-labelledby="login-title">
+          <div class="form-head">
+            <h1 id="login-title">Welcome back</h1>
+            <p>Log in to manage your appointments.</p>
+          </div>
+          <label class="field">
+            Email address
+            <input name="email" type="email" required autocomplete="username" placeholder="you@example.com">
+          </label>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <div class="password-field">
+              <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password">
+              <button class="password-toggle" type="button" aria-controls="login-password" aria-label="Show password"></button>
+            </div>
+          </div>
+          <p class="form-error" role="alert"></p>
+          <button class="btn btn-primary" type="submit">Log in</button>
+          <p class="auth-switch">New to ClinicFlow? <button type="button" id="show-register">Create an account</button></p>
+        </form>
+
+        <form id="register-form" class="auth-form" aria-labelledby="register-title" hidden>
+          <div class="form-head">
+            <h1 id="register-title">Create an account</h1>
+            <p>Book and manage your visits in one place.</p>
+          </div>
+          <label class="field">
+            Full name
+            <input name="name" required minlength="2" maxlength="100" autocomplete="name" placeholder="Your full name">
+          </label>
+          <label class="field">
+            Email address
+            <input name="email" type="email" required autocomplete="username" placeholder="you@example.com">
+          </label>
+          <div class="field">
+            <label for="register-password">Password</label>
+            <div class="password-field">
+              <input id="register-password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="password-hint" placeholder="Choose a password">
+              <button class="password-toggle" type="button" aria-controls="register-password" aria-label="Show password"></button>
+            </div>
+            <p id="password-hint" class="hint">Use at least 8 characters, including a letter and a number.</p>
+          </div>
+          <p class="form-error" role="alert"></p>
+          <button class="btn btn-primary" type="submit">Create account</button>
+          <p class="auth-switch">Already have an account? <button type="button" id="show-login">Log in</button></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="app-view">
+      <div class="page-header">
+        <h1 id="greeting"></h1>
+        <p id="today"></p>
+      </div>
+      <div class="layout">
+        <div id="slot-main" class="main-col"></div>
+        <aside id="slot-side" class="side-col"></aside>
+      </div>
+    </section>
+  </main>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "microfrontends": [
+    {
+      "name": "mfe-booking",
+      "framework": "Lit",
+      "url": "/mfe/booking/booking.js",
+      "element": "clinic-booking",
+      "roles": ["PATIENT"],
+      "slot": "main"
+    },
+    {
+      "name": "mfe-admin",
+      "framework": "React",
+      "url": "/mfe/admin/admin.js",
+      "element": "clinic-admin",
+      "roles": ["ADMIN"],
+      "slot": "main"
+    },
+    {
+      "name": "mfe-appointments",
+      "framework": "Lit",
+      "url": "/mfe/appointments/appointments.js",
+      "element": "clinic-appointments",
+      "roles": ["PATIENT", "DOCTOR", "ADMIN"],
+      "slot": "main"
+    },
+    {
+      "name": "mfe-notifications",
+      "framework": "Lit",
+      "url": "/mfe/notifications/notifications.js",
+      "element": "clinic-notifications",
+      "roles": ["PATIENT", "DOCTOR", "ADMIN"],
+      "slot": "side"
+    }
+  ]
+}

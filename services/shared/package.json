@@ -1,0 +1,31 @@
+{
+  "name": "@clinic/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./dist/*.js"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "kafkajs": "^2.2.4",
+    "pg": "^8.23.1"
+  },
+  "peerDependenciesMeta": {
+    "kafkajs": { "optional": true },
+    "pg": { "optional": true }
+  },
+  "devDependencies": {
+    "kafkajs": "^2.2.4",
+    "pg": "^8.23.1"
+  }
+}

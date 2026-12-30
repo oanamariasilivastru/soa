@@ -1,0 +1,29 @@
+{
+  "name": "doctors-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Doctors, weekly schedules and appointment slot generation",
+  "type": "module",
+  "main": "dist/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@clinic/shared": "1.0.0",
+    "express": "^5.3.0",
+    "luxon": "^3.7.2",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.6"
+  }
+}

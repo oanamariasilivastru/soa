@@ -1,0 +1,365 @@
+name: clinic
+
+# Networks:
+#   frontend - nginx, the micro frontends and the gateway (web server)
+#   backend  - internal only (no host/internet access): microservices, FaaS, brokers, databases
+#   tools    - developer UIs (RabbitMQ, Kafka UI, Mailpit), published on 127.0.0.1 only
+# Only nginx publishes public ports.
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 30
+  start_period: 10s
+
+services:
+  # ------------------------------------------------------------------ edge
+  nginx:
+    build: ./nginx
+    ports:
+      - "8080:80"
+      - "8443:443"
+    volumes:
+      # Optional trusted certificate for localhost (scripts/trust-localhost-cert.ps1); empty = self-signed.
+      - ./nginx/certs:/etc/nginx/certs-local:ro
+    depends_on:
+      gateway:
+        condition: service_healthy
+      shell:
+        condition: service_started
+      mfe-booking:
+        condition: service_started
+      mfe-appointments:
+        condition: service_started
+      mfe-notifications:
+        condition: service_started
+      mfe-admin:
+        condition: service_started
+    networks: [frontend]
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ micro frontends
+  shell:
+    build: { context: ./frontend, dockerfile: shell/Dockerfile }
+    networks: [frontend]
+    restart: unless-stopped
+
+  mfe-booking:
+    build: { context: ./frontend, dockerfile: mfe-booking/Dockerfile }
+    networks: [frontend]
+    restart: unless-stopped
+
+  mfe-appointments:
+    build: { context: ./frontend, dockerfile: mfe-appointments/Dockerfile }
+    networks: [frontend]
+    restart: unless-stopped
+
+  mfe-notifications:
+    build: { context: ./frontend, dockerfile: mfe-notifications/Dockerfile }
+    networks: [frontend]
+    restart: unless-stopped
+
+  mfe-admin:
+    build: { context: ./frontend, dockerfile: mfe-admin/Dockerfile }
+    networks: [frontend]
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ web server
+  gateway:
+    build: { context: ./services, args: { SERVICE: gateway, PORT: "3000" } }
+    deploy:
+      replicas: ${GATEWAY_REPLICAS:-3}
+    environment:
+      PORT: "3000"
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_URL: redis://redis:6379
+      AUTH_SERVICE_URL: http://auth-service:4001
+      DOCTORS_SERVICE_URL: http://doctors-service:4002
+      APPOINTMENTS_SERVICE_URL: http://appointments-service:4003
+      NOTIFICATION_SERVICE_URL: http://notification-service:4004
+      REPORTING_SERVICE_URL: http://reporting-service:4005
+      FUNCTIONS_URL: http://functions:80
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      doctors-service:
+        condition: service_healthy
+      appointments-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      reporting-service:
+        condition: service_healthy
+      functions:
+        condition: service_started
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [frontend, backend]
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ microservices
+  auth-service:
+    build: { context: ./services, args: { SERVICE: auth-service, PORT: "4001" } }
+    environment:
+      PORT: "4001"
+      DATABASE_URL: postgres://${POSTGRES_USER:-clinic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/auth_db
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRES_IN_SECONDS: ${JWT_EXPIRES_IN_SECONDS:-3600}
+      SEED_DEMO_DATA: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [backend]
+    restart: unless-stopped
+
+  doctors-service:
+    build: { context: ./services, args: { SERVICE: doctors-service, PORT: "4002" } }
+    environment:
+      PORT: "4002"
+      DATABASE_URL: postgres://${POSTGRES_USER:-clinic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/doctors_db
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CLINIC_TIMEZONE: Europe/Bucharest
+      MAX_DAYS_AHEAD: "60"
+      SEED_DEMO_DATA: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4002/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [backend]
+    restart: unless-stopped
+
+  appointments-service:
+    build: { context: ./services, args: { SERVICE: appointments-service, PORT: "4003" } }
+    environment:
+      PORT: "4003"
+      DATABASE_URL: postgres://${POSTGRES_USER:-clinic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/appointments_db
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      DOCTORS_SERVICE_URL: http://doctors-service:4002
+      KAFKA_BROKERS: kafka:9092
+      EVENTS_TOPIC: appointments.events
+      KAFKAJS_NO_PARTITIONER_WARNING: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      doctors-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4003/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [backend]
+    restart: unless-stopped
+
+  notification-service:
+    build: { context: ./services, args: { SERVICE: notification-service, PORT: "4004" } }
+    environment:
+      PORT: "4004"
+      DATABASE_URL: postgres://${POSTGRES_USER:-clinic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/notifications_db
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
+      EVENTS_TOPIC: appointments.events
+      CONSUMER_GROUP: notification-service
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-clinic}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}@rabbitmq:5672
+      CLINIC_TIMEZONE: Europe/Bucharest
+      REMINDER_LEAD_MINUTES: "1440"
+      REMINDER_CRON: "*/15 * * * * *"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4004/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [backend]
+    restart: unless-stopped
+
+  reporting-service:
+    build: { context: ./services, args: { SERVICE: reporting-service, PORT: "4005" } }
+    environment:
+      PORT: "4005"
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
+      EVENTS_TOPIC: appointments.events
+      CLINIC_TIMEZONE: Europe/Bucharest
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4005/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [backend]
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ FaaS (Azure Functions runtime)
+  functions:
+    build: ./services/functions
+    environment:
+      # Azurite's well-known development account (public, documented key - not a secret).
+      AzureWebJobsStorage: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;"
+      RabbitMQConnection: amqp://${RABBITMQ_USER:-clinic}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}@rabbitmq:5672
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: "ClinicFlow <no-reply@clinicflow.local>"
+      CLINIC_TIMEZONE: Europe/Bucharest
+    depends_on:
+      azurite:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+      # creates the RabbitMQ queue the trigger listens to
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      start_period: 60s
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:80/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [backend]
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ infrastructure
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clinic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d postgres"]
+    networks: [backend]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "redis-cli", "ping"]
+    networks: [backend]
+    restart: unless-stopped
+
+  # Event streaming: Apache Kafka in KRaft mode (no ZooKeeper), single broker.
+  kafka:
+    image: apache/kafka:4.4.0
+    hostname: kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    healthcheck:
+      <<: *healthcheck
+      interval: 10s
+      timeout: 15s
+      start_period: 30s
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+    networks: [backend]
+    restart: unless-stopped
+
+  # Message broker: RabbitMQ (management UI on http://localhost:15672).
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-clinic}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      <<: *healthcheck
+      interval: 10s
+      timeout: 10s
+      start_period: 20s
+      # TCP check: unlike rabbitmq-diagnostics it doesn't touch the Erlang cookie (which races with the
+      # broker's first boot on an empty volume). RabbitMQ opens the AMQP port only when fully booted.
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 5672"]
+    networks: [backend, tools]
+    restart: unless-stopped
+
+  # Storage emulator required by the Azure Functions host for non-HTTP triggers.
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    command: ["azurite", "--blobHost", "0.0.0.0", "--queueHost", "0.0.0.0", "--tableHost", "0.0.0.0", "--skipApiVersionCheck", "--loose", "--location", "/data"]
+    volumes:
+      - azuritedata:/data
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "require('net').connect(10000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+    networks: [backend]
+    restart: unless-stopped
+
+  # SMTP test server: every e-mail sent by the FaaS function shows up on http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/mailpit", "readyz"]
+    networks: [backend, tools]
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ developer tools
+  # Kafka UI (topics, messages, consumer groups) on http://localhost:8081.
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:latest
+    environment:
+      KAFKA_CLUSTERS_0_NAME: clinic
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [backend, tools]
+    restart: unless-stopped
+
+networks:
+  frontend: {}
+  backend:
+    internal: true
+  tools: {}
+
+volumes:
+  pgdata: {}
+  redisdata: {}
+  kafkadata: {}
+  rabbitmqdata: {}
+  azuritedata: {}
