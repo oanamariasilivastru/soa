@@ -25,7 +25,7 @@ async function main() {
   const emitter = new Emitter(redis);
 
   // RabbitMQ: declare the e-mail topology up front (the FaaS trigger requires the queue to exist).
-  const rabbit = new RabbitPublisher(cfg.rabbitmqUrl, logger);
+  const rabbit = new RabbitPublisher(cfg.rabbitmq, logger);
   await rabbit.getChannel();
   const emailRelay = createEmailOutbox(pool, rabbit, logger, cfg.outboxPollMs);
   emailRelay.start();

@@ -10,7 +10,7 @@ export interface NotificationConfig {
   eventsTopic: string;
   topicPartitions: number;
   consumerGroup: string;
-  rabbitmqUrl: string;
+  rabbitmq: string | { hostname: string; username: string; password: string };
   instanceId: string;
   timezone: string;
   reminderLeadMinutes: number;
@@ -28,7 +28,11 @@ export function loadConfig(): NotificationConfig {
     eventsTopic: process.env.EVENTS_TOPIC ?? 'appointments.events',
     topicPartitions: Number(process.env.EVENTS_TOPIC_PARTITIONS ?? 3),
     consumerGroup: process.env.CONSUMER_GROUP ?? 'notification-service',
-    rabbitmqUrl: required('RABBITMQ_URL'),
+    rabbitmq: process.env.RABBITMQ_URL || {
+      hostname: required('RABBITMQ_HOST'),
+      username: required('RABBITMQ_USER'),
+      password: required('RABBITMQ_PASSWORD'),
+    },
     instanceId: process.env.INSTANCE_ID ?? hostname(),
     timezone: process.env.CLINIC_TIMEZONE ?? 'Europe/Bucharest',
     reminderLeadMinutes: Number(process.env.REMINDER_LEAD_MINUTES ?? 1440),

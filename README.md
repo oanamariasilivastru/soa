@@ -168,7 +168,8 @@ warning in Edge/Chrome and in the VS Code browser.
 
 Local test accounts are not listed on the login page. Enter the e-mail below and the `DEMO_PASSWORD`
 generated in `.env` when the accounts were first created. The [REST Client examples](requests.http)
-read that password from the same file. The generator leaves an existing `.env` unchanged.
+read that password from the same file and generate a separate password for new test accounts.
+The generator leaves an existing `.env` unchanged.
 
 | Role | E-mail |
 |---|---|
@@ -295,7 +296,10 @@ Rooms `user:<id>` and `role:<ROLE>`. Events: `welcome { instance }`, `notificati
 - **Headers**: helmet on the API; strict **CSP** on the web app (`script-src 'self'`, `style-src 'self'`, no inline
   code). The micro frontends never insert user data as HTML (Lit and React templates escape it).
 - **Rate limiting** in nginx (30 req/s for the API, 30 req/min for login/registration).
-- Secrets live only in `.env` (git-ignored); [`.env.example`](.env.example) documents them.
+- Local secrets belong in `.env` (git-ignored); [`.env.example`](.env.example) leaves them blank.
+  Compose passes PostgreSQL and RabbitMQ credentials separately from the server addresses.
+  The Functions container builds the RabbitMQ trigger URI at startup. Avoid sharing resolved
+  `docker compose config` output; use `docker compose config --quiet` to validate without printing values.
 
 ## Project structure
 

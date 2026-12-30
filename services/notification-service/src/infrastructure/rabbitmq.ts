@@ -1,5 +1,6 @@
 import amqp from 'amqplib';
 import type { Logger } from 'pino';
+import type { NotificationConfig } from '../config.js';
 import type { EmailJob } from '../domain/notifications.js';
 
 type ChannelModel = Awaited<ReturnType<typeof amqp.connect>>;
@@ -24,7 +25,7 @@ export class RabbitPublisher {
   private connecting?: Promise<ConfirmChannel>;
 
   constructor(
-    private readonly url: string,
+    private readonly target: NotificationConfig['rabbitmq'],
     private readonly logger: Logger,
   ) {}
 
@@ -54,7 +55,7 @@ export class RabbitPublisher {
   }
 
   private async connect(): Promise<ConfirmChannel> {
-    const connection = await amqp.connect(this.url);
+    const connection = await amqp.connect(this.target);
     const reset = () => {
       this.connection = undefined;
       this.channel = undefined;

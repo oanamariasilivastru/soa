@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { createAuthService, type Credentials, type UserRepository } from '../src/application/auth.js';
 
@@ -19,7 +20,7 @@ function setup() {
 describe('account policies', () => {
   it('only registers patients and never passes a plaintext password to storage', async () => {
     const { auth, users } = setup();
-    const input = { name: 'Patient', email: 'patient@example.com', password: 'example123', role: 'ADMIN' };
+    const input = { name: 'Patient', email: 'patient@example.com', password: randomUUID(), role: 'ADMIN' };
     const result = await auth.register(input);
     expect(result.role).toBe('PATIENT');
     expect(users.insert).toHaveBeenCalledWith({
@@ -29,10 +30,11 @@ describe('account policies', () => {
 
   it('still performs a password comparison for an unknown account and does not issue a token', async () => {
     const { auth, credentials } = setup();
-    await expect(auth.login({ email: 'unknown@example.com', password: 'input' })).rejects.toMatchObject({
+    const password = randomUUID();
+    await expect(auth.login({ email: 'unknown@example.com', password })).rejects.toMatchObject({
       kind: 'unauthenticated', message: 'Invalid e-mail or password',
     });
-    expect(credentials.matches).toHaveBeenCalledWith('input', undefined);
+    expect(credentials.matches).toHaveBeenCalledWith(password, undefined);
     expect(credentials.issue).not.toHaveBeenCalled();
   });
 

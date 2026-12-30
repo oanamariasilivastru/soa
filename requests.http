@@ -5,6 +5,7 @@
 
 @base = https://localhost:8443/api
 @password = {{$dotenv DEMO_PASSWORD}}
+@newAccountPassword = {{$guid}}-a1
 @doctorId = 00000000-0000-4000-8000-000000001101
 
 ### Health (public). Send it a few times: the X-Instance-Id response header changes
@@ -38,7 +39,7 @@ Content-Type: application/json
 POST {{base}}/auth/register
 Content-Type: application/json
 
-{ "name": "Ion Vasile", "email": "ion.vasile@example.com", "password": "Parola123" }
+{ "name": "Ion Vasile", "email": "ion.vasile@example.com", "password": "{{newAccountPassword}}" }
 
 ### Current user (requires a token)
 GET {{base}}/auth/me
@@ -160,7 +161,7 @@ Content-Type: application/json
 {
   "name": "Dr. Ioana Matei",
   "email": "ioana.matei@clinic.local",
-  "password": "Doctor123",
+  "password": "{{newAccountPassword}}",
   "specialty": "Neurology",
   "bio": "Neurologist.",
   "schedule": { "workingDays": [1, 3, 5], "dayStart": "10:00", "dayEnd": "14:00", "slotMinutes": 30 }

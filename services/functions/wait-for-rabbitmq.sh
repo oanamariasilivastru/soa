@@ -3,9 +3,22 @@
 # `docker compose up`. The RabbitMQ trigger connects while the Functions host indexes the
 # functions, and a function that fails indexing stays disabled until the host restarts.
 # So wait until the broker accepts connections, then start the host ("$@").
-set -u
+set -eu
 
-target="${RabbitMQConnection:-amqp://rabbitmq:5672}"
+# The Functions trigger needs a URI. Only assemble it inside the container.
+if [ -z "${RabbitMQConnection:-}" ]; then
+  : "${RABBITMQ_HOST:?}" "${RABBITMQ_USER:?}" "${RABBITMQ_PASSWORD:?}"
+  RabbitMQConnection=$(node -e '
+    const { RABBITMQ_HOST, RABBITMQ_USER, RABBITMQ_PASSWORD } = process.env;
+    const target = new URL(`amqp://${RABBITMQ_HOST}:5672`);
+    target.username = encodeURIComponent(RABBITMQ_USER);
+    target.password = encodeURIComponent(RABBITMQ_PASSWORD);
+    process.stdout.write(target.href);
+  ')
+  export RabbitMQConnection
+fi
+
+target="$RabbitMQConnection"
 target="${target##*@}"
 target="${target#*://}"
 target="${target%%/*}"

@@ -6,6 +6,7 @@
  *
  *   npm run smoke            (stack must be running: docker compose up -d)
  */
+import { randomUUID } from 'node:crypto';
 import {
   BASE_URL,
   call,
@@ -54,9 +55,11 @@ async function findFreeSlot(doctorId: string): Promise<Slot & { date: string }> 
   throw new Error('No free slot in the next 14 days');
 }
 
+const newPassword = () => `A1${randomUUID()}`;
+
 async function registerPatient(label: string) {
   const email = `e2e.${label}.${Date.now()}@example.com`;
-  const password = 'E2ePass123';
+  const password = newPassword();
   const res = await call('/auth/register', { method: 'POST', body: { name: `E2E ${label}`, email, password } });
   return { res, email, password };
 }
@@ -88,8 +91,8 @@ async function main() {
     const one = await registerPatient('patient-one');
     check(one.res.status === 201 && one.res.body.role === 'PATIENT', 'self-registration creates a PATIENT account');
     check((await call('/auth/register', { method: 'POST', body: { name: 'Dup', email: one.email, password: one.password } })).status === 409, 'duplicate e-mail -> 409');
-    check((await call('/auth/register', { method: 'POST', body: { name: 'Weak', email: `weak.${Date.now()}@example.com`, password: 'short' } })).status === 400, 'weak password -> 400');
-    check((await call('/auth/login', { method: 'POST', body: { email: one.email, password: 'WrongPass999' } })).status === 401, 'wrong password -> 401');
+    check((await call('/auth/register', { method: 'POST', body: { name: 'Weak', email: `weak.${Date.now()}@example.com`, password: one.password.slice(0, 7) } })).status === 400, 'weak password -> 400');
+    check((await call('/auth/login', { method: 'POST', body: { email: one.email, password: newPassword() } })).status === 401, 'wrong password -> 401');
     const patient = await login(one.email, one.password);
     check((await call('/doctors', { method: 'POST', token: patient.accessToken, body: {} })).status === 403, 'patient creating a doctor -> 403');
     check((await call('/reports/summary', { token: patient.accessToken })).status === 403, 'patient reading admin reports -> 403');
@@ -196,15 +199,16 @@ async function main() {
       body: {
         name: 'Dr. E2E Test',
         email: `dr.e2e.${stamp}@clinic.local`,
-        password: 'Doctor123x',
+        password: newPassword(),
         specialty: 'Neurology',
         schedule: { workingDays: [1, 2, 3], dayStart: '10:00', dayEnd: '12:00', slotMinutes: 30 },
       },
     });
     check(created.status === 201 && created.body.account?.id, 'admin created a doctor: account (auth-service) + profile (doctors-service)');
     const broken = `dr.broken.${stamp}@clinic.local`;
-    check((await call('/doctors', { method: 'POST', token: admin.accessToken, body: { name: 'Dr. Broken', email: broken, password: 'Doctor123x', specialty: 'X' } })).status === 400, 'invalid profile rejected by doctors-service -> 400');
-    check((await call('/auth/login', { method: 'POST', body: { email: broken, password: 'Doctor123x' } })).status === 401, 'compensating action deleted the half-created account');
+    const brokenPassword = newPassword();
+    check((await call('/doctors', { method: 'POST', token: admin.accessToken, body: { name: 'Dr. Broken', email: broken, password: brokenPassword, specialty: 'X' } })).status === 400, 'invalid profile rejected by doctors-service -> 400');
+    check((await call('/auth/login', { method: 'POST', body: { email: broken, password: brokenPassword } })).status === 401, 'compensating action deleted the half-created account');
     check((await call(`/doctors/${created.body.id}`, { method: 'DELETE', token: admin.accessToken })).status === 204, 'admin deleted the test doctor (profile + account)');
 
     console.log(`\n✅ All ${passed} checks passed`);

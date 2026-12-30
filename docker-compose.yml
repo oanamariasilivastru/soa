@@ -12,6 +12,15 @@ x-healthcheck: &healthcheck
   retries: 30
   start_period: 10s
 
+x-postgres-client: &postgres-client
+  PGUSER: ${POSTGRES_USER:-clinic}
+  PGPASSWORD: ${POSTGRES_PASSWORD:?}
+
+x-rabbitmq-client: &rabbitmq-client
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USER: ${RABBITMQ_USER:-clinic}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+
 services:
   # ------------------------------------------------------------------ edge
   nginx:
@@ -104,8 +113,9 @@ services:
   auth-service:
     build: { context: ./services, args: { SERVICE: auth-service, PORT: "4001" } }
     environment:
+      <<: *postgres-client
       PORT: "4001"
-      DATABASE_URL: postgres://${POSTGRES_USER:-clinic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/auth_db
+      DATABASE_URL: postgres://postgres:5432/auth_db
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_EXPIRES_IN_SECONDS: ${JWT_EXPIRES_IN_SECONDS:-3600}
       SEED_DEMO_DATA: "true"
@@ -122,8 +132,9 @@ services:
   doctors-service:
     build: { context: ./services, args: { SERVICE: doctors-service, PORT: "4002" } }
     environment:
+      <<: *postgres-client
       PORT: "4002"
-      DATABASE_URL: postgres://${POSTGRES_USER:-clinic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/doctors_db
+      DATABASE_URL: postgres://postgres:5432/doctors_db
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CLINIC_TIMEZONE: Europe/Bucharest
       MAX_DAYS_AHEAD: "60"
@@ -140,8 +151,9 @@ services:
   appointments-service:
     build: { context: ./services, args: { SERVICE: appointments-service, PORT: "4003" } }
     environment:
+      <<: *postgres-client
       PORT: "4003"
-      DATABASE_URL: postgres://${POSTGRES_USER:-clinic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/appointments_db
+      DATABASE_URL: postgres://postgres:5432/appointments_db
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       DOCTORS_SERVICE_URL: http://doctors-service:4002
       KAFKA_BROKERS: kafka:9092
@@ -163,14 +175,14 @@ services:
   notification-service:
     build: { context: ./services, args: { SERVICE: notification-service, PORT: "4004" } }
     environment:
+      <<: [*postgres-client, *rabbitmq-client]
       PORT: "4004"
-      DATABASE_URL: postgres://${POSTGRES_USER:-clinic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/notifications_db
+      DATABASE_URL: postgres://postgres:5432/notifications_db
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       REDIS_URL: redis://redis:6379
       KAFKA_BROKERS: kafka:9092
       EVENTS_TOPIC: appointments.events
       CONSUMER_GROUP: notification-service
-      RABBITMQ_URL: amqp://${RABBITMQ_USER:-clinic}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}@rabbitmq:5672
       CLINIC_TIMEZONE: Europe/Bucharest
       REMINDER_LEAD_MINUTES: "1440"
       REMINDER_CRON: "*/15 * * * * *"
@@ -213,9 +225,8 @@ services:
   functions:
     build: ./services/functions
     environment:
-      # Azurite's well-known development account (public, documented key - not a secret).
-      AzureWebJobsStorage: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;"
-      RabbitMQConnection: amqp://${RABBITMQ_USER:-clinic}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}@rabbitmq:5672
+      <<: *rabbitmq-client
+      AzureWebJobsStorage: "UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://azurite"
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       MAIL_FROM: "ClinicFlow <no-reply@clinicflow.local>"
@@ -240,7 +251,7 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-clinic}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       POSTGRES_DB: postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -297,7 +308,7 @@ services:
     hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-clinic}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
     ports:
       - "127.0.0.1:15672:15672"
     volumes:

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import jwt from 'jsonwebtoken';
@@ -7,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import type { GatewayConfig } from '../src/config.js';
 
-const SECRET = 'test-secret-that-is-at-least-32-characters-long';
+const SECRET = randomBytes(32).toString('hex');
 const PATIENT_ID = '00000000-0000-4000-8000-000000000201';
 const DOCTOR_ID = '00000000-0000-4000-8000-000000001101';
 const APPOINTMENT_ID = '11111111-1111-4111-8111-111111111111';
@@ -97,7 +98,7 @@ describe('authentication (401)', () => {
   });
 
   it('rejects a token signed with a different key', async () => {
-    const forged = sign({ ...patient, role: 'ADMIN' }, { secret: 'attacker-secret-that-is-also-32-characters' });
+    const forged = sign({ ...patient, role: 'ADMIN' }, { secret: randomBytes(32).toString('hex') });
     const res = await request(app).get('/api/appointments/me').set('Authorization', `Bearer ${forged}`);
     expect(res.status).toBe(401);
   });

@@ -7,7 +7,7 @@ import type { AuthConfig } from '../config.js';
 
 export function createCredentials(cfg: AuthConfig): Credentials {
   // Unknown e-mails still incur the cost of a password comparison.
-  const dummyHash = bcrypt.hashSync('not-a-real-password', cfg.bcryptRounds);
+  const dummyHash = bcrypt.hashSync(randomUUID(), cfg.bcryptRounds);
   return {
     hash: (password) => bcrypt.hash(password, cfg.bcryptRounds),
     matches: (password, hash) => bcrypt.compare(password, hash ?? dummyHash),
