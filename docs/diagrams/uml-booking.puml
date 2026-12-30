@@ -1,0 +1,77 @@
+@startuml
+title ClinicFlow | UML sequence: Book an appointment
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam titleFontColor #153D42
+skinparam titleFontSize 20
+skinparam defaultFontColor #193F4B
+skinparam ArrowColor #355D63
+skinparam ArrowFontColor #193F4B
+skinparam ArrowFontSize 12
+skinparam actorBorderColor #193F4B
+skinparam participantBackgroundColor #E1F4EF
+skinparam participantBorderColor #388B80
+skinparam databaseBackgroundColor #E1F4EF
+skinparam databaseBorderColor #388B80
+skinparam queueBackgroundColor #E1F4EF
+skinparam queueBorderColor #388B80
+skinparam sequenceLifeLineBorderColor #88A9A7
+skinparam sequenceGroupBorderColor #648A8C
+skinparam sequenceGroupBackgroundColor #E1F4EF
+skinparam sequenceGroupHeaderFontColor #153D42
+skinparam sequenceBoxBorderColor #C2D9D5
+skinparam sequenceBoxFontColor #153D42
+skinparam maxMessageSize 185
+
+actor Patient
+participant "Web app" as Web
+participant "API gateway" as Gateway
+box "appointments-service" #F2F9F7
+  participant "Booking handler" as Booking
+  participant "Outbox relay" as Relay
+end box
+participant "doctors-service" as Doctors
+database "appointments_db" as DB
+queue "Kafka" as Kafka
+
+Patient -> Web : Confirm a time
+Web -> Gateway : POST /api/appointments\nvia nginx, with bearer token
+Gateway -> Gateway : Verify JWT and PATIENT role
+Gateway -> Booking : POST /appointments
+Booking -> Booking : Check identity, role and input
+Booking -> Doctors : Validate doctorId and start time
+Doctors --> Booking : Slot validation result
+
+alt Outside the doctor's schedule
+  Booking --> Gateway : 422 Invalid slot
+  Gateway --> Web : 422
+  Web --> Patient : Choose another time
+else Valid scheduled slot
+  Booking -> DB : BEGIN; INSERT appointment
+  alt Doctor or patient already booked at this start time
+    DB --> Booking : Unique constraint violation
+    Booking -> DB : ROLLBACK
+    Booking --> Gateway : 409 Conflict
+    Gateway --> Web : 409
+    Web --> Patient : Choose another time
+  else Appointment inserted
+    DB --> Booking : Saved appointment
+    Booking -> DB : INSERT outbox (appointment.created)
+    Booking -> DB : COMMIT
+    DB --> Booking : Committed
+    Booking ->> Relay : Wake relay
+    par Return without waiting for Kafka
+      Booking --> Gateway : 201 Created
+      Gateway --> Web : 201 + appointment
+      Web --> Patient : Show confirmation
+    else Relay runs independently
+      Relay -> DB : Lock pending events\n(FOR UPDATE SKIP LOCKED)
+      DB --> Relay : Pending events
+      Relay -> Kafka : Publish appointment.created\nkey = doctorId
+      Kafka --> Relay : Acknowledge
+      Relay -> DB : Mark published and commit
+    end
+  end
+end
+@enduml

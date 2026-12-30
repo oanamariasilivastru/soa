@@ -1,0 +1,62 @@
+@startuml
+title ClinicFlow | UML use cases
+left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam titleFontColor #153D42
+skinparam titleFontSize 20
+skinparam defaultFontColor #193F4B
+skinparam ArrowColor #537078
+skinparam ArrowFontColor #25444C
+skinparam actorBorderColor #193F4B
+skinparam actorBackgroundColor #FFFFFF
+skinparam rectangleBorderColor #789694
+skinparam usecaseBackgroundColor #E1F4EF
+skinparam usecaseBorderColor #388B80
+skinparam nodesep 18
+skinparam ranksep 48
+
+actor Visitor
+actor Patient
+actor Doctor
+actor Administrator as Admin
+actor "Account holder" as Account
+
+rectangle "ClinicFlow" {
+  usecase "Create a patient account" as Register
+  usecase "Find doctors and\navailable times" as Find
+  usecase "Book an appointment" as Book
+  usecase "Validate the time against\nthe doctor's schedule" as Validate
+
+  usecase "Log in" as Login
+  usecase "View appointments" as View
+  usecase "Cancel a future\nappointment" as Cancel
+  usecase "Download a calendar file" as Calendar
+  usecase "Read notifications" as Inbox
+
+  usecase "Update a doctor's\nweekly schedule" as Schedule
+  usecase "Add or remove a doctor" as Manage
+  usecase "View live clinic statistics" as Stats
+}
+
+Visitor -- Register
+Visitor -- Find
+Patient -- Find
+Patient -- Book
+Book ..> Validate : <<include>>
+
+Patient --|> Account
+Doctor --|> Account
+Admin --|> Account
+Account -- Login
+Account -- View
+Account -- Cancel
+Account -- Calendar
+Account -- Inbox
+
+Doctor -- Schedule
+Admin -- Schedule
+Admin -- Manage
+Admin -- Stats
+
+@enduml

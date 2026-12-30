@@ -1,0 +1,32 @@
+@startuml
+!include <C4/C4_Component>
+!include c4-style.iuml
+
+title ClinicFlow | C4 level 3: Appointments service
+
+Container(gateway, "gateway", "Express 5", "Forwards requests and\nqueries booked ranges.")
+Container(doctors, "doctors-service", "Express 5 / Luxon", "Checks the doctor's\nweekly schedule.")
+ContainerDb(db, "appointments_db", "PostgreSQL", "Stores bookings and\nenforces unique slots.")
+ContainerQueue(kafka, "Kafka", "appointments.events", "Retains booking events.")
+
+Container_Boundary(service, "appointments-service") {
+  Component(routes, "HTTP router", "Express / Zod", "Checks access, validates\ninput and formats replies.")
+  Component(useCases, "Use cases", "TypeScript", "Coordinates queries,\nbooking and cancellation.")
+  Component(domain, "Appointment rules", "Domain functions", "Checks ownership and\nbuilds event payloads.")
+  Component(client, "Schedule client", "Node.js fetch", "Gets the validated slot\nand doctor details.")
+  Component(repository, "Repository", "node-postgres", "Writes a visit and its\nevent atomically.")
+  Component(relay, "Outbox relay", "node-postgres / KafkaJS", "Publishes pending events\nand waits for Kafka.")
+}
+
+Rel_R(gateway, routes, "Calls API", "HTTP / JSON")
+Rel_D(routes, useCases, "Invokes a use case")
+Rel_L(useCases, domain, "Applies rules")
+Rel_R(useCases, client, "Checks a booking")
+Rel_D(client, doctors, "Validates a slot", "HTTP / JSON")
+Rel_D(useCases, repository, "Reads and writes", "AppointmentRepository")
+Rel_D(useCases, relay, "Wakes after commit", "onCommitted callback")
+Rel_D(repository, db, "Persists visits\nand events", "SQL")
+Rel_D(relay, db, "Claims events", "SQL")
+Rel_D(relay, kafka, "Publishes events", "Kafka")
+
+@enduml

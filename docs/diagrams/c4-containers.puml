@@ -1,0 +1,44 @@
+@startuml
+!include <C4/C4_Container>
+!include c4-style.iuml
+
+title ClinicFlow | C4 level 2A: Browser and API requests
+
+Person(user, "Clinic user", "Patient, doctor or administrator.")
+
+System_Boundary(clinic, "ClinicFlow") {
+  Container(web, "Web application", "TypeScript / Lit / React", "Mounts the views allowed\nfor the current role.")
+  Container(edge, "nginx", "Reverse proxy", "Terminates TLS and\nbalances requests.")
+  Container(origins, "Frontend origins", "5 static nginx services", "Serve the shell and four\nindependent bundles.")
+  Container(gateway, "gateway (3 replicas)", "Express 5 / Socket.IO", "Secures the API and\nhosts client sockets.")
+
+  Container(reports, "reporting-service", "Node.js / Express", "Serves statistics\ncomputed in memory.")
+  Container(functions, "functions", "Azure Functions v4", "Renders calendar files.")
+  Container(auth, "auth-service", "Node.js / Express", "Manages accounts\nand issues JWTs.")
+  Container(appointments, "appointments-service", "Node.js / Express", "Books and cancels visits.")
+  Container(doctors, "doctors-service", "Node.js / Express", "Builds slots from\nweekly schedules.")
+  Container(notifications, "notification-service", "Node.js / Express", "Serves each user's inbox.")
+
+  ContainerDb(usersDB, "auth_db", "PostgreSQL", "User accounts and\npassword hashes.")
+  ContainerDb(bookingDB, "appointments_db", "PostgreSQL", "Appointments and\nevent outbox.")
+  ContainerDb(doctorsDB, "doctors_db", "PostgreSQL", "Doctor profiles and\nweekly schedules.")
+  ContainerDb(inboxDB, "notifications_db", "PostgreSQL", "Inbox, reminders and\nemail outbox.")
+}
+
+Rel_D(user, web, "Uses the application")
+Rel_R(web, edge, "Loads UI and connects", "HTTPS / WSS :8443")
+Rel_R(edge, origins, "Fetches UI assets", "HTTP")
+Rel_D(edge, gateway, "Routes API calls and socket upgrades", "HTTP / WebSocket")
+Rel_L(gateway, reports, "Reads statistics", "HTTP")
+Rel_R(gateway, functions, "Requests calendar", "HTTP")
+Rel_D(gateway, auth, "Manages accounts", "HTTP")
+Rel_D(gateway, appointments, "Books and reads visits", "HTTP")
+Rel_D(gateway, doctors, "Manages schedules", "HTTP")
+Rel_D(gateway, notifications, "Manages inbox", "HTTP")
+Rel_R(appointments, doctors, "Validates slot", "HTTP")
+Rel_D(auth, usersDB, "Reads and writes", "SQL")
+Rel_D(appointments, bookingDB, "Reads and writes", "SQL")
+Rel_D(doctors, doctorsDB, "Reads and writes", "SQL")
+Rel_D(notifications, inboxDB, "Reads and writes", "SQL")
+
+@enduml

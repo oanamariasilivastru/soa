@@ -23,8 +23,12 @@ with 3 replicas).
 | **Web app** consuming the REST services and receiving server-side notifications | 1p | Browser app on https://localhost:8443 – REST via the gateway, server push over **WebSocket (Socket.IO)**: notifications, reminders, live admin statistics |
 | **Micro frontend architecture** | 1p | An **app shell** + **4 micro frontends**, each built and deployed **independently in its own container**, composed at runtime as **Web Components** from a manifest; 3 in **Lit**, 1 in **React** (framework-agnostic); they communicate only through a typed event contract; a failing MFE is isolated |
 | **Containers** used to deploy the solution | 1p | **Docker Compose**: 20 services / 22 containers, multi-stage images, healthchecks + startup ordering, 3 networks (internal backend), named volumes, `--scale` |
+| **Documentation** describing the system | 1p | [C4 and UML models](docs/architecture.md): system context, containers, appointment components, use cases and the booking sequence |
 
 ## Architecture
+
+See the [architecture guide](docs/architecture.md) for the C4 and UML diagrams, their
+[editable PlantUML sources](docs/diagrams/), and links to the implementation.
 
 ```
                          Browser: shell + micro frontends (Web Components)
@@ -305,6 +309,9 @@ Rooms `user:<id>` and `role:<ROLE>`. Events: `welcome { instance }`, `notificati
 
 ```
 ├── docker-compose.yml            # 20 services / 22 containers, 3 networks, healthchecks, volumes
+├── docs/
+│   ├── architecture.md           # C4 and UML views with implementation references
+│   └── diagrams/                 # editable PlantUML models and rendered SVGs
 ├── nginx/                        # edge: TLS, load balancing, rate limits, routing to MFEs/API/WebSocket
 ├── frontend/
 │   ├── shared/                   # MFE contract (events, DTOs), API client, formatting, base styles

@@ -1,0 +1,19 @@
+@startuml
+!include <C4/C4_Context>
+!include c4-style.iuml
+
+title ClinicFlow | C4 level 1: System context
+
+Person(patient, "Patient", "Receives confirmations\nand reminders.")
+Person(doctor, "Doctor", "Receives updates about\npatient visits.")
+Person(admin, "Administrator", "Monitors clinic activity.")
+
+System(clinic, "ClinicFlow", "Manages appointments,\nschedules, notifications\nand clinic statistics.")
+System_Ext(mail, "Email service", "Mailpit captures messages\nin the local deployment.")
+
+Rel_D(patient, clinic, "Books or cancels\nappointments")
+Rel_D(doctor, clinic, "Reviews the schedule")
+Rel_D(admin, clinic, "Manages doctors")
+Rel_D(clinic, mail, "Sends appointment\nemails and invitations", "SMTP")
+
+@enduml

@@ -1,0 +1,33 @@
+@startuml
+!include <C4/C4_Container>
+!include c4-style.iuml
+
+title ClinicFlow | C4 level 2B: Event and message delivery
+
+System_Boundary(clinic, "ClinicFlow") {
+  Container(appointments, "appointments-service", "Node.js / KafkaJS", "Relays committed events\nfrom the outbox.")
+  ContainerQueue(kafka, "Kafka", "appointments.events", "Three partitions.\nKey: doctor ID.")
+  Container(reports, "reporting-service", "Node.js / KafkaJS", "Replays the log to\nrebuild statistics.")
+  Container(notifications, "notification-service", "Node.js / KafkaJS / cron", "Stores notifications,\nreminders and email jobs.")
+  Container(redis, "Redis", "Pub/Sub", "Distributes pushes to the\ngateway replicas.")
+  Container(gateway, "gateway", "Socket.IO / Redis adapter", "Delivers updates to\nuser and role rooms.")
+  Container(web, "Web application", "Browser / TypeScript", "Refreshes schedules,\ninboxes and statistics.")
+  ContainerQueue(broker, "RabbitMQ", "clinic.commands", "Work: email.send\nFailures: email.send.dlq")
+  Container(functions, "functions", "Azure Functions v4", "Renders the email and\ncalendar attachment.")
+  ContainerDb(storage, "Azurite", "Azure Storage emulator", "Provides local host storage.")
+}
+System_Ext(mail, "Email service", "Mailpit captures mail.")
+
+Rel_D(appointments, kafka, "Appends booking and cancellation events", "Kafka")
+Rel_D(kafka, notifications, "Delivers events to the shared group", "Kafka")
+Rel_R(kafka, reports, "Feeds a new\nreplay group", "Kafka")
+Rel_R(notifications, redis, "Targets a user", "Redis emitter")
+Rel_D(reports, redis, "Targets administrators", "Redis emitter")
+Rel_R(redis, gateway, "Forwards pushes", "Redis Pub/Sub")
+Rel_D(gateway, web, "Pushes updates\nvia nginx", "Socket.IO / WSS")
+Rel_D(notifications, broker, "Publishes jobs from the email outbox", "AMQP with confirms")
+Rel_D(broker, functions, "Delivers a job", "RabbitMQ trigger")
+Rel_R(functions, storage, "Uses host storage", "HTTP")
+Rel_D(functions, mail, "Sends email with an .ics attachment", "SMTP")
+
+@enduml

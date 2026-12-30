@@ -1,0 +1,13 @@
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam titleFontSize 20
+skinparam titleFontColor #153D42
+skinparam nodesep 32
+skinparam ranksep 44
+
+UpdateElementStyle("person", $bgColor="#193F4B", $fontColor="#FFFFFF", $borderColor="#193F4B")
+UpdateElementStyle("system", $bgColor="#087568", $fontColor="#FFFFFF", $borderColor="#065F54")
+UpdateElementStyle("external_system", $bgColor="#556977", $fontColor="#FFFFFF", $borderColor="#445664")
+UpdateElementStyle("container", $bgColor="#087568", $fontColor="#FFFFFF", $borderColor="#065F54")
+UpdateElementStyle("component", $bgColor="#E1F4EF", $fontColor="#123D38", $borderColor="#47998B")
+UpdateRelStyle($textColor="#25444C", $lineColor="#537078")
