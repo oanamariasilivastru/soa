@@ -22,9 +22,9 @@ does not have to wait for email delivery or for the statistics dashboard to refr
 business logic. In the local deployment, Mailpit captures outgoing messages for inspection instead
 of delivering them to real inboxes.
 
-![C4 system context: patients, doctors and administrators interact with ClinicFlow, which sends appointment email.](diagrams/c4-context.svg)
+![C4 system context: patients, doctors and administrators interact with ClinicFlow, which sends appointment email.](diagrams/system-overview/c4-context.svg)
 
-[Full-size SVG](diagrams/c4-context.svg) · [PlantUML source](diagrams/c4-context.puml)
+[Full-size SVG](diagrams/system-overview/c4-context.svg) · [PlantUML source](diagrams/system-overview/c4-context.puml)
 
 **Reading the C4 views:** dark blue represents people, teal represents the system or its containers,
 light green represents components, and grey represents an external system. A dashed boundary identifies
@@ -36,9 +36,9 @@ the system or container being examined. Each arrow names the interaction and, wh
 not necessarily a Docker container. For example, three replicas run the same gateway application,
 while one PostgreSQL server hosts four separately owned databases.
 
-![C4 container view: the web application reaches static assets and the gateway through nginx. The gateway calls five services and a calendar function.](diagrams/c4-containers.svg)
+![C4 container view: the web application reaches static assets and the gateway through nginx. The gateway calls five services and a calendar function.](diagrams/service-communication/c4-containers.svg)
 
-[Full-size SVG](diagrams/c4-containers.svg) · [PlantUML source](diagrams/c4-containers.puml)
+[Full-size SVG](diagrams/service-communication/c4-containers.svg) · [PlantUML source](diagrams/service-communication/c4-containers.puml)
 
 1. **Browser composition.** The [shell](../frontend/shell/src/shell.ts) reads the
    [manifest](../frontend/shell/mfe-manifest.json) and mounts Web Components by role. Booking,
@@ -66,9 +66,9 @@ Three [gateway workflows](../services/gateway/src/application/workflows.ts) need
 **C4 level 2B** shows the same system from the perspective of data flowing after a commit.
 The arrows follow events, commands and notifications, not the direction in which consumers open connections.
 
-![C4 messaging view: Kafka feeds notifications and reporting, Redis distributes live updates, and RabbitMQ feeds the email function.](diagrams/c4-messaging.svg)
+![C4 messaging view: Kafka feeds notifications and reporting, Redis distributes live updates, and RabbitMQ feeds the email function.](diagrams/service-communication/c4-messaging.svg)
 
-[Full-size SVG](diagrams/c4-messaging.svg) · [PlantUML source](diagrams/c4-messaging.puml)
+[Full-size SVG](diagrams/service-communication/c4-messaging.svg) · [PlantUML source](diagrams/service-communication/c4-messaging.puml)
 
 | Channel | What it carries | Why it is used |
 |---|---|---|
@@ -95,9 +95,9 @@ Socket.IO. Redis is not the source of truth: the browser also loads inbox histor
 The application defines its repository and transaction interfaces; adapters implement them.
 The [composition root](../services/appointments-service/src/app.ts) supplies the concrete dependencies.
 
-![C4 component view: the HTTP router invokes booking use cases, which use domain rules, a schedule client, a repository and an outbox relay.](diagrams/c4-appointments.svg)
+![C4 component view: the HTTP router invokes booking use cases, which use domain rules, a schedule client, a repository and an outbox relay.](diagrams/booking-appointment/c4-appointments.svg)
 
-[Full-size SVG](diagrams/c4-appointments.svg) · [PlantUML source](diagrams/c4-appointments.puml)
+[Full-size SVG](diagrams/booking-appointment/c4-appointments.svg) · [PlantUML source](diagrams/booking-appointment/c4-appointments.puml)
 
 | Component | Responsibility |
 |---|---|
@@ -119,9 +119,9 @@ The **UML use-case diagram** describes capabilities, including public REST opera
 triangle points to the more general actor: patients, doctors and administrators inherit the
 account holder's use cases. `<<include>>` means that booking always requires schedule validation.
 
-![UML use cases for a visitor, patient, doctor, administrator and their shared account-holder role.](diagrams/uml-use-cases.svg)
+![UML use cases for a visitor, patient, doctor, administrator and their shared account-holder role.](diagrams/system-overview/uml-use-cases.svg)
 
-[Full-size SVG](diagrams/uml-use-cases.svg) · [PlantUML source](diagrams/uml-use-cases.puml)
+[Full-size SVG](diagrams/system-overview/uml-use-cases.svg) · [PlantUML source](diagrams/system-overview/uml-use-cases.puml)
 
 | Actor | Scope and restrictions |
 |---|---|
@@ -140,9 +140,9 @@ The **UML sequence diagram** starts after a patient has selected a time. The bro
 `POST /api/appointments` with `doctorId`, `start` and an optional `reason`. The booking handler
 represents the router and use case together; its SQL messages pass through the repository.
 
-![UML sequence for a booking: validate the slot, handle a conflict or commit the booking with its event, then publish independently.](diagrams/uml-booking.svg)
+![UML sequence for a booking: validate the slot, handle a conflict or commit the booking with its event, then publish independently.](diagrams/booking-appointment/uml-booking.svg)
 
-[Full-size SVG](diagrams/uml-booking.svg) · [PlantUML source](diagrams/uml-booking.puml)
+[Full-size SVG](diagrams/booking-appointment/uml-booking.svg) · [PlantUML source](diagrams/booking-appointment/uml-booking.puml)
 
 The `alt` frames distinguish three outcomes. The `par` frame shows why a slow broker does not
 delay the response once the database has committed.
@@ -176,15 +176,16 @@ triggers, the dead-letter queue and doctor onboarding compensation.
 
 ## Regenerate the diagrams
 
-GitHub displays the checked-in SVGs without a plugin. Edit the `.puml` sources in
-[`diagrams/`](diagrams/); [the shared style](diagrams/c4-style.iuml) applies to all C4 views.
+Each topic folder pairs editable PlantUML sources with SVGs that GitHub displays directly:
+[system overview](diagrams/system-overview/), [service communication](diagrams/service-communication/)
+and [booking an appointment](diagrams/booking-appointment/). The [shared style](diagrams/shared/c4-style.iuml)
+applies to all C4 views.
 From the repository root, run the following in PowerShell with Docker Desktop running:
 
 ```powershell
 $dir = (Resolve-Path -LiteralPath '.\docs\diagrams').Path
-$models = @(Get-ChildItem -LiteralPath $dir -Filter '*.puml' -File -Name)
 docker run --rm --network none --mount "type=bind,source=$dir,target=/diagrams" `
-  -w /diagrams plantuml/plantuml:1.2025.4 -charset UTF-8 -failfast2 -nometadata -tsvg @models
+  -w /diagrams plantuml/plantuml:1.2025.4 -charset UTF-8 -failfast2 -nometadata -tsvg '**/*.puml'
 ```
 
 The first run may download the renderer image. Rendering uses the bundled C4 library and local

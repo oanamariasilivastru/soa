@@ -311,7 +311,11 @@ Rooms `user:<id>` and `role:<ROLE>`. Events: `welcome { instance }`, `notificati
 ├── docker-compose.yml            # 20 services / 22 containers, 3 networks, healthchecks, volumes
 ├── docs/
 │   ├── architecture.md           # C4 and UML views with implementation references
-│   └── diagrams/                 # editable PlantUML models and rendered SVGs
+│   └── diagrams/                 # each model includes its PlantUML source and SVG
+│       ├── system-overview/      # system context and user roles
+│       ├── service-communication/ # API requests and asynchronous delivery
+│       ├── booking-appointment/  # appointment components and booking sequence
+│       └── shared/               # common C4 styling
 ├── nginx/                        # edge: TLS, load balancing, rate limits, routing to MFEs/API/WebSocket
 ├── frontend/
 │   ├── shared/                   # MFE contract (events, DTOs), API client, formatting, base styles

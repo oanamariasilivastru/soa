@@ -1,6 +1,6 @@
 @startuml
 !include <C4/C4_Container>
-!include c4-style.iuml
+!include ../shared/c4-style.iuml
 
 title ClinicFlow | C4 level 2A: Browser and API requests
 
